@@ -1,5 +1,4 @@
-const SHELL_CACHE = "merel-shell-v2";
-const MODEL_CACHE = "merel-models-v1";
+const SHELL_CACHE = "merel-shell-v3";
 
 const SHELL_PATHS = [
   "./",
@@ -11,21 +10,8 @@ const SHELL_PATHS = [
   "./icons/favicon-32.png",
 ];
 
-const MODEL_HOSTS = [
-  "huggingface.co",
-  "hf.co",
-  "cdn-lfs.huggingface.co",
-  "cas-bridge.xethub.hf.co",
-  "raw.githubusercontent.com",
-  "github.com",
-];
-
 function scoped(path) {
   return new URL(path, self.registration.scope).href;
-}
-
-function isModelRequest(url) {
-  return MODEL_HOSTS.some((host) => url.hostname === host || url.hostname.endsWith("." + host));
 }
 
 self.addEventListener("install", (event) => {
@@ -39,10 +25,12 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
+    // Remove old shell caches and every old Cache API copy of model files
+    // (merel-models-v1, webllm/*, transformers-cache). The model itself lives in IndexedDB.
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== SHELL_CACHE && key !== MODEL_CACHE)
+          .filter((key) => key !== SHELL_CACHE)
           .map((key) => caches.delete(key)),
       ),
     ).then(() => self.clients.claim()),
@@ -55,10 +43,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
 
-  if (isModelRequest(url)) {
-    event.respondWith(cacheFirst(request, MODEL_CACHE));
-    return;
-  }
+  // Model files (Hugging Face, GitHub) are not cached here: WebLLM stores them once in IndexedDB.
 
   if (url.origin !== self.location.origin) return;
   if (!url.href.startsWith(self.registration.scope)) return;

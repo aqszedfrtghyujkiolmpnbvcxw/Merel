@@ -7,7 +7,46 @@ let stopping = false;
 let wasmGenerator = null;
 let wasmStreamerStop = null;
 
-function progressText(report) {
+const FROM_PHONE = "Merel wordt geladen uit je iPhone…";
+
+/**
+ * WebLLM 0.2.89 kiest de opslag via cacheBackend ("cache" | "indexeddb" | "opfs").
+ * De optie useIndexedDBCache bestaat in deze versie niet meer; we zetten ze toch,
+ * zodat een oudere versie ook IndexedDB zou gebruiken. IndexedDB is op iOS
+ * betrouwbaarder voor grote bestanden dan de Cache API.
+ */
+export async function getWebllmAppConfig(webllm) {
+  return { ...webllm.prebuiltAppConfig, cacheBackend: "indexeddb", useIndexedDBCache: true };
+}
+
+/** Of het model al volledig op het toestel staat. */
+export async function isModelStored({ choiceKey, backend }) {
+  const resolved = resolveModel(choiceKey, backend);
+  try {
+    if (resolved.engine === "webllm") {
+      const webllm = await import("@mlc-ai/web-llm");
+      const appConfig = await getWebllmAppConfig(webllm);
+      const ids = [resolved.modelId, resolved.modelId.replace("q4f16_1", "q4f32_1")];
+      for (const id of new Set(ids)) {
+        if (await webllm.hasModelInCache(id, appConfig)) return true;
+      }
+      return false;
+    }
+    if (!("caches" in window) || !(await caches.has("transformers-cache"))) return false;
+    const cache = await caches.open("transformers-cache");
+    const keys = await cache.keys();
+    return keys.some((request) => request.url.includes(resolved.modelId));
+  } catch {
+    return false;
+  }
+}
+
+function progressText(report, fromCache = false) {
+  if (fromCache) {
+    const ratio = progressRatio(report);
+    if (ratio != null && ratio > 0 && ratio < 1) return `${FROM_PHONE} ${Math.round(ratio * 100)}%`;
+    return FROM_PHONE;
+  }
   if (!report) return "Merel wordt geladen…";
   if (typeof report === "string") return dutchProgress(report);
   if (report.text) return dutchProgress(report.text);
@@ -83,7 +122,8 @@ export async function loadEngine({ choiceKey, backend, onProgress }) {
   }
 
   await unloadEngine();
-  onProgress?.({ text: "Merel wordt wakker…", progress: 0 });
+  const fromCache = await isModelStored({ choiceKey, backend });
+  onProgress?.({ text: fromCache ? FROM_PHONE : "Merel wordt wakker…", progress: 0 });
 
   if (resolved.engine === "webllm") {
     const webllm = await import("@mlc-ai/web-llm");
@@ -91,14 +131,16 @@ export async function loadEngine({ choiceKey, backend, onProgress }) {
     const fallbackId = resolved.modelId.replace("q4f16_1", "q4f32_1");
     if (fallbackId !== resolved.modelId) tryIds.push(fallbackId);
 
+    const appConfig = await getWebllmAppConfig(webllm);
     let lastError = null;
     for (const modelId of tryIds) {
       const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
       try {
         engine = await webllm.CreateWebWorkerMLCEngine(worker, modelId, {
+          appConfig,
           initProgressCallback: (report) => {
             onProgress?.({
-              text: progressText(report),
+              text: progressText(report, fromCache),
               progress: progressRatio(report),
             });
           },
@@ -125,7 +167,7 @@ export async function loadEngine({ choiceKey, backend, onProgress }) {
     dtype: resolved.dtype,
     progress_callback: (report) => {
       onProgress?.({
-        text: progressText(report),
+        text: progressText(report, fromCache),
         progress: progressRatio(report),
       });
     },

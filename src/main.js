@@ -12,6 +12,14 @@ import {
 import { renderMarkdown } from "./markdown.js";
 import { buildModelMessages, generateReply, loadEngine, stopGeneration } from "./engine.js";
 import {
+  cleanupOldCaches,
+  clearDownloadedModels,
+  estimateStorage,
+  formatBytes,
+  logStorage,
+  requestPersistentStorage,
+} from "./storage.js";
+import {
   createRecognizer,
   recognitionSupported,
   speak,
@@ -416,6 +424,23 @@ function fillVoices(voices) {
   }
 }
 
+async function updateStorageInfo() {
+  const el = $("storage-info");
+  if (!el) return;
+  const info = await estimateStorage();
+  if (!info) {
+    el.textContent = "Opslag: onbekend op dit toestel.";
+    return;
+  }
+  let persisted = false;
+  try {
+    persisted = navigator.storage?.persisted ? await navigator.storage.persisted() : false;
+  } catch {
+    persisted = false;
+  }
+  el.textContent = `Opslag: ${formatBytes(info.usage)} gebruikt van ${formatBytes(info.quota)}${persisted ? " (beschermd tegen wissen)" : ""}`;
+}
+
 function syncSettingsForm() {
   for (const input of document.querySelectorAll('input[name="model"]')) {
     input.checked = input.value === state.settings.modelKey;
@@ -501,6 +526,7 @@ function setupMic() {
 
 function bind() {
   $("gate-start").addEventListener("click", async () => {
+    await requestPersistentStorage();
     const ok = await ensureModel();
     if (ok) await enterApp();
   });
@@ -545,6 +571,7 @@ function bind() {
     fillVoices(state.voices.length ? state.voices : []);
     if (speechSupported()) fillVoices(window.speechSynthesis.getVoices() || []);
     syncSettingsForm();
+    updateStorageInfo();
     show($("settings"), true);
   });
   $("close-settings").addEventListener("click", () => show($("settings"), false));
@@ -644,6 +671,19 @@ function bind() {
     finishUnlock();
   });
 
+  $("clear-models").addEventListener("click", async () => {
+    const sure = window.confirm(
+      "Alle gedownloade modellen wissen? Je gesprekken blijven bewaard. Merel wordt daarna opnieuw gedownload.",
+    );
+    if (!sure) return;
+    $("clear-models").disabled = true;
+    try {
+      await clearDownloadedModels();
+    } finally {
+      window.location.reload();
+    }
+  });
+
   $("lock-now").addEventListener("click", () => {
     show($("settings"), false);
     lockNow();
@@ -667,6 +707,8 @@ async function boot() {
   window.visualViewport?.addEventListener("scroll", setAppHeight);
   window.addEventListener("resize", setAppHeight);
 
+  requestPersistentStorage().then(() => logStorage("start"));
+
   if ("serviceWorker" in navigator) {
     const appBase = new URL("./", document.baseURI);
     navigator.serviceWorker.register(new URL("sw.js", appBase), { scope: appBase.pathname }).catch(() => {});
@@ -685,6 +727,11 @@ async function boot() {
     show($("fatal"), true);
     return;
   }
+
+  // Ruim oude Cache API-kopieën van het model op. In de reservemodus (WASM) is
+  // transformers-cache de enige kopie, dus die blijft dan staan.
+  await cleanupOldCaches({ keepTransformersCache: state.backend.kind !== "webgpu" });
+  await logStorage("na opruimen");
 
   state.appStarted = true;
   await resumeAfterUnlock();

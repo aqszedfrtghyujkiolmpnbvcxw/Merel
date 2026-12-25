@@ -1,5 +1,5 @@
 import "./styles.css";
-import { GREETING, SYSTEM_PROMPT } from "./persona.js";
+import { GREETING, SYSTEM_PROMPT, ensureSchatje } from "./persona.js";
 import { MODELS, detectBackend, resolveModel } from "./models.js";
 import { loadSettings, saveSettings } from "./settings.js";
 import {
@@ -256,7 +256,7 @@ function messageBubble(message) {
     speakBtn.type = "button";
     speakBtn.className = "speak-btn";
     speakBtn.textContent = "Lees voor";
-    speakBtn.addEventListener("click", () => speak(message.content, { voiceURI: state.settings.voiceURI }));
+    speakBtn.addEventListener("click", () => speak(message.content, voiceOptions()));
     bubble.append(speakBtn);
   } else {
     bubble.textContent = message.content;
@@ -301,7 +301,7 @@ async function createChat({ speakGreeting = true } = {}) {
   renderMessages();
   closeSidebar();
   if (speakGreeting && state.settings.autoRead) {
-    speak(GREETING, { voiceURI: state.settings.voiceURI });
+    speak(GREETING, voiceOptions());
   }
   return chat;
 }
@@ -386,10 +386,10 @@ async function sendMessage(text) {
         updateAssistantBubble(assistant.id, partial);
       },
     });
-    assistant.content = reply || "Ik ben even stilgevallen, schatje. Probeer het nog eens?";
+    assistant.content = reply ? ensureSchatje(reply) : "Ik ben even stilgevallen, schatje. Probeer het nog eens?";
     updateAssistantBubble(assistant.id, assistant.content);
     await persistCurrent();
-    if (state.settings.autoRead) speak(assistant.content, { voiceURI: state.settings.voiceURI });
+    if (state.settings.autoRead) speak(assistant.content, voiceOptions());
   } catch (error) {
     assistant.content = friendlyError(error);
     updateAssistantBubble(assistant.id, assistant.content);
@@ -398,6 +398,25 @@ async function sendMessage(text) {
     setBusy(false);
     renderMessages();
   }
+}
+
+function voiceOptions() {
+  return {
+    voiceURI: state.settings.voiceURI,
+    rate: state.settings.voiceRate,
+    pitch: state.settings.voicePitch,
+  };
+}
+
+function formatSlider(value) {
+  return Number(value).toFixed(2).replace(".", ",");
+}
+
+function syncVoiceSliders() {
+  $("voice-rate").value = state.settings.voiceRate;
+  $("voice-pitch").value = state.settings.voicePitch;
+  $("voice-rate-value").textContent = formatSlider(state.settings.voiceRate);
+  $("voice-pitch-value").textContent = formatSlider(state.settings.voicePitch);
 }
 
 function fillVoices(voices) {
@@ -571,6 +590,7 @@ function bind() {
     fillVoices(state.voices.length ? state.voices : []);
     if (speechSupported()) fillVoices(window.speechSynthesis.getVoices() || []);
     syncSettingsForm();
+    syncVoiceSliders();
     updateStorageInfo();
     show($("settings"), true);
   });
@@ -581,6 +601,19 @@ function bind() {
   $("auto-read").addEventListener("change", () => {
     state.settings.autoRead = $("auto-read").checked;
     saveSettings(state.settings);
+  });
+  $("voice-rate").addEventListener("input", () => {
+    state.settings.voiceRate = Number($("voice-rate").value);
+    $("voice-rate-value").textContent = formatSlider(state.settings.voiceRate);
+    saveSettings(state.settings);
+  });
+  $("voice-pitch").addEventListener("input", () => {
+    state.settings.voicePitch = Number($("voice-pitch").value);
+    $("voice-pitch-value").textContent = formatSlider(state.settings.voicePitch);
+    saveSettings(state.settings);
+  });
+  $("voice-test").addEventListener("click", () => {
+    speak("Hey schatje, ik heb je gemist.", voiceOptions());
   });
   $("voice-select").addEventListener("change", () => {
     state.settings.voiceURI = $("voice-select").value;

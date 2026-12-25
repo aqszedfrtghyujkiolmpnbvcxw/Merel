@@ -6,6 +6,8 @@ const defaults = () => ({
   modelKey: defaultModelKey(),
   autoRead: false,
   voiceURI: "",
+  voiceRate: 0.82,
+  voicePitch: 1.05,
   onboarded: false,
 });
 

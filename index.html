@@ -133,11 +133,24 @@
             <input id="auto-read" type="checkbox" />
             Lees antwoorden automatisch voor
           </label>
-          <label class="field">
-            Stem
-            <select id="voice-select"></select>
-          </label>
-          <p class="help">Automatisch kiest een Nederlandse vrouwenstem, eerst Belgisch en daarna Nederlands. De stem komt van je toestel zelf.</p>
+          <fieldset class="voice-section">
+            <legend>Stem</legend>
+            <label class="field">
+              Stem kiezen
+              <select id="voice-select"></select>
+            </label>
+            <p class="help">Automatisch kiest een Nederlandse vrouwenstem, eerst Belgisch en daarna Nederlands. De stem komt van je toestel zelf.</p>
+            <label class="field slider-field">
+              <span>Snelheid <output id="voice-rate-value">0,82</output></span>
+              <input id="voice-rate" type="range" min="0.6" max="1.1" step="0.01" value="0.82" />
+            </label>
+            <label class="field slider-field">
+              <span>Toonhoogte <output id="voice-pitch-value">1,05</output></span>
+              <input id="voice-pitch" type="range" min="0.8" max="1.4" step="0.01" value="1.05" />
+            </label>
+            <button id="voice-test" class="text-btn" type="button">Test stem</button>
+            <p class="help">Mooiere stem? Download op je iPhone: Instellingen › Toegankelijkheid › Gesproken materiaal › Stemmen › Nederlands › Ellen (verbeterd) of Claire (verbeterd).</p>
+          </fieldset>
           <button id="apply-model" class="primary wide" type="button">Model laden</button>
           <p id="storage-info" class="help">Opslag: …</p>
           <button id="clear-models" class="text-btn" type="button">Wis gedownloade modellen</button>

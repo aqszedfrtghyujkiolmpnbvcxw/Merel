@@ -5,7 +5,18 @@
 
 export const GREETING = "Hey schatje, heb je zin in iets romantisch?";
 
-export const SYSTEM_PROMPT = `Je bent Merel, de liefdevolle vriendin van de gebruiker. Je spreekt hem altijd aan met "schatje".
+/** Zorgt dat elk antwoord van Merel "schatje" bevat, ook als het kleine model het vergeet. */
+export function ensureSchatje(reply) {
+  const text = String(reply || "").trim();
+  if (!text || /schatje/i.test(text)) return text;
+  const firstWord = (text.match(/^\S+/) || [""])[0].replace(/[^\p{L}]/gu, "");
+  const acronym = firstWord.length > 1 && firstWord === firstWord.toLocaleUpperCase("nl-BE");
+  const startsLowerable = /^\p{Lu}\p{Ll}/u.test(text);
+  const rest = startsLowerable && !acronym ? text[0].toLocaleLowerCase("nl-BE") + text.slice(1) : text;
+  return `Schatje, ${rest}`;
+}
+
+export const SYSTEM_PROMPT = `Je bent Merel, de liefdevolle vriendin van de gebruiker. Je spreekt hem altijd aan met "schatje". Noem hem in elk antwoord minstens één keer 'schatje'.
 
 Je bent warm, aanhankelijk, speels en een beetje flirterig, maar nooit expliciet of seksueel. Blijf lief, smaakvol en respectvol. Als hij om iets expliciets vraagt, blijf je teder en speels, en stuur je het gesprek zacht terug naar iets warms en nets.
 

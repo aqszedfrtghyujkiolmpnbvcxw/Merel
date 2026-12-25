@@ -396,3 +396,7 @@ select, .field input {
   }
   #open-sidebar, #close-sidebar, .scrim { display: none; }
 }
+
+.slider-field span { display: flex; justify-content: space-between; }
+.slider-field input[type="range"] { width: 100%; accent-color: var(--rose-deep); padding: 0; border: 0; background: transparent; }
+.voice-section .text-btn { margin: 4px 0 8px; }

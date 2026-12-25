@@ -101,6 +101,13 @@ export async function unloadEngine() {
       // Ignore unload errors while switching models.
     }
   }
+  if (engineKind === "wasm" && engine?.dispose) {
+    try {
+      await engine.dispose();
+    } catch {
+      // Ignore dispose errors while switching models.
+    }
+  }
   if (engine?.worker) {
     try {
       engine.worker.terminate();
@@ -248,6 +255,9 @@ export function buildModelMessages(systemPrompt, history) {
   const trimmed = history.slice(-16);
   return [{ role: "system", content: systemPrompt }, ...trimmed.map((message) => ({
     role: message.role,
-    content: message.content,
+    content: message.image
+      ? `[Foto van schatje: ${message.photoDescription || "de foto kon niet goed bekeken worden"}]${message.content ? `
+${message.content}` : ""}`
+      : message.content,
   }))];
 }

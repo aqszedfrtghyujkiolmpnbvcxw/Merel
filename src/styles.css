@@ -400,3 +400,41 @@ select, .field input {
 .slider-field span { display: flex; justify-content: space-between; }
 .slider-field input[type="range"] { width: 100%; accent-color: var(--rose-deep); padding: 0; border: 0; background: transparent; }
 .voice-section .text-btn { margin: 4px 0 8px; }
+
+.photo-preview {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px calc(12px + var(--safe-right)) 0 calc(12px + var(--safe-left));
+  position: relative;
+  width: fit-content;
+}
+.photo-preview[hidden] { display: none; }
+.photo-preview img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.photo-remove {
+  position: absolute;
+  top: 2px;
+  left: calc(60px + var(--safe-left));
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 16px;
+  line-height: 24px;
+  padding: 0;
+}
+.bubble-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  border-radius: 12px;
+  margin-bottom: 6px;
+}

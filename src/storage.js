@@ -8,7 +8,9 @@
  * wordt hierbij nooit aangeraakt, zodat een onderbroken download kan hervatten.
  */
 
-export const SHELL_CACHE = "merel-shell-v3";
+export const SHELL_CACHE = "merel-shell-v4";
+// Cache van het fotomodel. Wordt bij het opstarten nooit gewist.
+export const VISION_CACHE = "merel-vision-v1";
 
 // Cache API-caches van oudere versies die modelbestanden bevatten.
 const OLD_MODEL_CACHES = ["merel-models-v1", "webllm/model", "webllm/config", "webllm/wasm"];
@@ -93,13 +95,13 @@ function deleteDatabase(name) {
   });
 }
 
-/** Wist alle gedownloade modellen (IndexedDB van WebLLM en alle modelcaches). Gesprekken blijven bewaard. */
+/** Wist alle gedownloade modellen (IndexedDB van WebLLM, alle modelcaches en het fotomodel). Gesprekken blijven bewaard. */
 export async function clearDownloadedModels() {
   if ("caches" in window) {
     try {
       const keys = await caches.keys();
       for (const key of keys) {
-        if (OLD_MODEL_CACHES.includes(key) || key === TRANSFORMERS_CACHE) await caches.delete(key);
+        if (OLD_MODEL_CACHES.includes(key) || key === TRANSFORMERS_CACHE || key === VISION_CACHE) await caches.delete(key);
       }
     } catch {
       // Ignore.

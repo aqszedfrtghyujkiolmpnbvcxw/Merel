@@ -1,4 +1,6 @@
-const SHELL_CACHE = "merel-shell-v3";
+const SHELL_CACHE = "merel-shell-v4";
+// Photos model (SmolVLM). Kept across updates; only "Wis gedownloade modellen" removes it.
+const VISION_CACHE = "merel-vision-v1";
 
 const SHELL_PATHS = [
   "./",
@@ -30,7 +32,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== SHELL_CACHE)
+          .filter((key) => key !== SHELL_CACHE && key !== VISION_CACHE)
           .map((key) => caches.delete(key)),
       ),
     ).then(() => self.clients.claim()),

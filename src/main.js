@@ -10,7 +10,16 @@ import {
   saveConversation,
 } from "./db.js";
 import { renderMarkdown } from "./markdown.js";
-import { buildModelMessages, generateReply, loadEngine, stopGeneration } from "./engine.js";
+import { buildModelMessages, generateReply, loadEngine, stopGeneration, unloadEngine } from "./engine.js";
+import {
+  VISION_DOWNLOAD_LABEL,
+  describeImage,
+  downscaleImage,
+  hasVisionConsent,
+  isVisionModelCached,
+  setVisionConsent,
+  unloadVision,
+} from "./vision.js";
 import {
   cleanupOldCaches,
   clearDownloadedModels,
@@ -54,6 +63,7 @@ const state = {
   lockSetup: false,
   hiddenAt: 0,
   appStarted: false,
+  pendingPhoto: null,
 };
 
 const LOCK_AFTER_MS = 60_000;
@@ -236,6 +246,13 @@ function renderList() {
   }
 }
 
+const photoUrls = new WeakMap();
+function photoUrl(message) {
+  if (typeof message.image === "string") return message.image;
+  if (!photoUrls.has(message)) photoUrls.set(message, URL.createObjectURL(message.image));
+  return photoUrls.get(message);
+}
+
 function renderMessages() {
   const root = $("messages");
   root.innerHTML = "";
@@ -259,7 +276,18 @@ function messageBubble(message) {
     speakBtn.addEventListener("click", () => speak(message.content, voiceOptions()));
     bubble.append(speakBtn);
   } else {
-    bubble.textContent = message.content;
+    if (message.image) {
+      const img = document.createElement("img");
+      img.className = "bubble-photo";
+      img.alt = "Foto";
+      img.src = photoUrl(message);
+      bubble.append(img);
+    }
+    if (message.content) {
+      const text = document.createElement("span");
+      text.textContent = message.content;
+      bubble.append(text);
+    }
   }
   return bubble;
 }
@@ -360,14 +388,77 @@ function autoSize() {
   input.style.height = `${Math.min(input.scrollHeight, 140)}px`;
 }
 
+function setPhotoPreview(blob) {
+  state.pendingPhoto = blob;
+  const preview = $("photo-preview");
+  const thumb = $("photo-thumb");
+  if (thumb.dataset.url) URL.revokeObjectURL(thumb.dataset.url);
+  if (blob) {
+    const url = URL.createObjectURL(blob);
+    thumb.src = url;
+    thumb.dataset.url = url;
+    preview.hidden = false;
+  } else {
+    thumb.removeAttribute("src");
+    delete thumb.dataset.url;
+    preview.hidden = true;
+  }
+}
+
+function visionProgressText(report) {
+  if (report && report.status === "progress" && report.total) {
+    const pct = Math.round((report.loaded / report.total) * 100);
+    return `Merel downloadt het fotomodel… ${pct}%`;
+  }
+  return null;
+}
+
+/** Bekijkt de foto met het fotomodel. Geeft een Engelse beschrijving of null als het niet lukt. */
+async function lookAtPhoto(blob, assistant) {
+  const cached = await isVisionModelCached();
+  if (!cached && !hasVisionConsent()) {
+    const ok = window.confirm(
+      `Om foto's te bekijken moet Merel eenmalig ~${VISION_DOWNLOAD_LABEL} downloaden. Doorgaan?`,
+    );
+    if (!ok) return null;
+    setVisionConsent(true);
+  }
+  const showStatus = (text) => {
+    assistant.content = text;
+    updateAssistantBubble(assistant.id, text);
+    setStatus(text);
+  };
+  showStatus(cached ? "Merel bekijkt je foto…" : `Merel downloadt het fotomodel (~${VISION_DOWNLOAD_LABEL})…`);
+  try {
+    // Geef eerst het geheugen van het chatmodel vrij, zodat er op een iPhone ruimte is voor het fotomodel.
+    await unloadEngine();
+    const description = await describeImage(blob, {
+      onProgress: (report) => {
+        const text = visionProgressText(report);
+        if (text) showStatus(text);
+      },
+      onStatus: () => showStatus("Merel bekijkt je foto…"),
+    });
+    return description || null;
+  } catch (error) {
+    console.info("[Merel] Foto bekijken mislukt:", error);
+    return null;
+  } finally {
+    unloadVision();
+  }
+}
+
 async function sendMessage(text) {
   const content = text.trim();
-  if (!content || state.busy || !state.current) return;
+  const photo = state.pendingPhoto;
+  if ((!content && !photo) || state.busy || !state.current) return;
   stopSpeaking();
   const userMessage = { id: newId(), role: "user", content, createdAt: Date.now() };
+  if (photo) userMessage.image = photo;
+  setPhotoPreview(null);
   state.current.messages.push(userMessage);
   if (state.current.title === "Nieuw gesprek") {
-    state.current.title = content.slice(0, 42);
+    state.current.title = content ? content.slice(0, 42) : "Foto";
   }
   const assistant = { id: newId(), role: "assistant", content: "", createdAt: Date.now() };
   state.current.messages.push(assistant);
@@ -378,6 +469,18 @@ async function sendMessage(text) {
   setBusy(true);
 
   try {
+    if (photo) {
+      const description = await lookAtPhoto(photo, assistant);
+      userMessage.photoDescription = description;
+      await persistCurrent();
+      assistant.content = "…";
+      updateAssistantBubble(assistant.id, "…");
+      await loadEngine({
+        choiceKey: state.settings.modelKey,
+        backend: state.backend,
+        onProgress: ({ text }) => setStatus(text),
+      });
+    }
     const history = state.current.messages.filter((message) => message.id !== assistant.id);
     const reply = await generateReply({
       messages: buildModelMessages(SYSTEM_PROMPT, history),
@@ -386,12 +489,19 @@ async function sendMessage(text) {
         updateAssistantBubble(assistant.id, partial);
       },
     });
-    assistant.content = reply ? ensureSchatje(reply) : "Ik ben even stilgevallen, schatje. Probeer het nog eens?";
+    if (photo && !userMessage.photoDescription) {
+      assistant.content = "Schatje, ik kan je foto nu niet goed zien, maar wat lief dat je hem met mij deelt.";
+    } else {
+      assistant.content = reply ? ensureSchatje(reply) : "Ik ben even stilgevallen, schatje. Probeer het nog eens?";
+    }
     updateAssistantBubble(assistant.id, assistant.content);
     await persistCurrent();
     if (state.settings.autoRead) speak(assistant.content, voiceOptions());
   } catch (error) {
-    assistant.content = friendlyError(error);
+    assistant.content =
+      photo && !userMessage.photoDescription
+        ? "Schatje, ik kan je foto nu niet goed zien, maar wat lief dat je hem met mij deelt."
+        : friendlyError(error);
     updateAssistantBubble(assistant.id, assistant.content);
     await persistCurrent();
   } finally {
@@ -457,7 +567,8 @@ async function updateStorageInfo() {
   } catch {
     persisted = false;
   }
-  el.textContent = `Opslag: ${formatBytes(info.usage)} gebruikt van ${formatBytes(info.quota)}${persisted ? " (beschermd tegen wissen)" : ""}`;
+  const visionStored = await isVisionModelCached();
+  el.textContent = `Opslag: ${formatBytes(info.usage)} gebruikt van ${formatBytes(info.quota)}${persisted ? " (beschermd tegen wissen)" : ""}. Fotomodel: ${visionStored ? "gedownload" : `nog niet gedownload (~${VISION_DOWNLOAD_LABEL}, pas bij je eerste foto)`}`;
 }
 
 function syncSettingsForm() {
@@ -554,6 +665,19 @@ function bind() {
   $("close-sidebar").addEventListener("click", closeSidebar);
   $("scrim").addEventListener("click", closeSidebar);
   $("new-chat").addEventListener("click", () => createChat({ speakGreeting: true }));
+
+  $("photo-btn").addEventListener("click", () => $("photo-input").click());
+  $("photo-input").addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      setPhotoPreview(await downscaleImage(file, 768));
+    } catch {
+      window.alert("Deze foto kon niet gelezen worden. Probeer een andere foto.");
+    }
+  });
+  $("photo-remove").addEventListener("click", () => setPhotoPreview(null));
 
   $("composer").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -712,6 +836,7 @@ function bind() {
     $("clear-models").disabled = true;
     try {
       await clearDownloadedModels();
+      setVisionConsent(false);
     } finally {
       window.location.reload();
     }

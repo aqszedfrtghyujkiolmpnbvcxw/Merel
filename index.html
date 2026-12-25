@@ -107,8 +107,14 @@
 
           <div id="messages" class="messages" aria-live="polite"></div>
 
+          <div id="photo-preview" class="photo-preview" hidden>
+            <img id="photo-thumb" alt="Gekozen foto" />
+            <button id="photo-remove" class="photo-remove" type="button" aria-label="Foto verwijderen">×</button>
+          </div>
           <form id="composer" class="composer">
             <button id="mic-btn" class="icon-btn mic" type="button" aria-label="Spreek" hidden>🎙</button>
+            <button id="photo-btn" class="icon-btn photo" type="button" aria-label="Foto toevoegen">📷</button>
+            <input id="photo-input" type="file" accept="image/*" hidden />
             <label class="sr-only" for="input">Bericht aan Merel</label>
             <textarea id="input" rows="1" placeholder="Schrijf iets aan Merel…" enterkeyhint="send"></textarea>
             <button id="send-btn" class="send" type="submit" aria-label="Verstuur">↑</button>

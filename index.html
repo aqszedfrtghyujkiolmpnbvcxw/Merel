@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // GitHub Pages serves this app at /Merel/. Relative files only resolve
+      // correctly when the address ends with a slash.
+      (function () {
+        var path = location.pathname;
+        if (!path.endsWith("/") && !/\.[a-zA-Z0-9]+$/.test(path)) {
+          location.replace(path + "/" + location.search + location.hash);
+        }
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#1a1216" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Merel" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Merel is je persoonlijke AI. Gratis, privé, en ze draait op je eigen toestel." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./icons/favicon-32.png" />
+    <title>Merel</title>
+  </head>
+  <body>
+    <div id="app">
+      <section id="lock" class="gate">
+        <div class="gate-card">
+          <div class="mark" aria-hidden="true">M</div>
+          <h1 id="lock-title">Merel is vergrendeld</h1>
+          <p id="lock-lead">Ontgrendel om je gesprekken te zien.</p>
+          <p id="lock-error" class="error" hidden></p>
+          <button id="lock-face" class="primary" type="button">Ontgrendel met Face ID</button>
+          <form id="lock-pin-form" hidden>
+            <label class="field">
+              <span id="lock-pin-label">Pincode</span>
+              <input id="lock-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" />
+            </label>
+            <label class="field" id="lock-pin-confirm-wrap" hidden>
+              Herhaal pincode
+              <input id="lock-pin-confirm" type="password" inputmode="numeric" autocomplete="off" maxlength="8" />
+            </label>
+            <button id="lock-pin-submit" class="primary" type="submit">Ontgrendel</button>
+          </form>
+          <button id="lock-use-pin" class="text-btn" type="button" hidden>Gebruik een pincode</button>
+          <p class="help">Dit is een slot op dit toestel. Er is geen server die de ontgrendeling controleert.</p>
+        </div>
+      </section>
+
+      <section id="gate" class="gate" hidden>
+        <div class="gate-card">
+          <div class="mark" aria-hidden="true">M</div>
+          <h1>Hoi, ik ben Merel</h1>
+          <p id="gate-lead"></p>
+          <ul class="facts">
+            <li>Ik word één keer gedownload en blijf daarna op je toestel.</li>
+            <li>Ik ben gratis, zonder limiet en zonder account.</li>
+            <li>Je gesprekken blijven op deze telefoon. Er gaat niets naar een server.</li>
+          </ul>
+          <p class="size-line">Download: <strong id="gate-size"></strong></p>
+          <div id="gate-progress" class="progress" hidden>
+            <div class="progress-bar"><span id="gate-bar"></span></div>
+            <p id="gate-status">Merel wordt geladen…</p>
+          </div>
+          <p id="gate-error" class="error" hidden></p>
+          <button id="gate-start" class="primary" type="button">Merel downloaden</button>
+          <div class="install-help">
+            <h2>Zet me op je beginscherm</h2>
+            <p>Tik in Safari op Deel, en kies daarna <strong>Zet op beginscherm</strong>. Dan open je me als een gewone app.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="fatal" class="gate" hidden>
+        <div class="gate-card">
+          <div class="mark" aria-hidden="true">M</div>
+          <h1>Merel kan hier niet starten</h1>
+          <p id="fatal-text"></p>
+        </div>
+      </section>
+
+      <div id="shell" class="shell" hidden>
+        <aside id="sidebar" class="sidebar" aria-label="Gesprekken">
+          <div class="sidebar-head">
+            <strong>Gesprekken</strong>
+            <button id="close-sidebar" class="icon-btn" type="button" aria-label="Sluit gesprekken">×</button>
+          </div>
+          <button id="new-chat" class="primary wide" type="button">Nieuw gesprek</button>
+          <div id="chat-list" class="chat-list"></div>
+        </aside>
+        <div id="scrim" class="scrim" hidden></div>
+
+        <main class="main">
+          <header class="topbar">
+            <button id="open-sidebar" class="icon-btn" type="button" aria-label="Gesprekken">☰</button>
+            <div class="brand">
+              <span class="brand-name">Merel</span>
+              <span id="brand-status" class="brand-status">Klaar voor jou</span>
+            </div>
+            <button id="open-settings" class="icon-btn" type="button" aria-label="Instellingen">⚙</button>
+          </header>
+
+          <div id="messages" class="messages" aria-live="polite"></div>
+
+          <form id="composer" class="composer">
+            <button id="mic-btn" class="icon-btn mic" type="button" aria-label="Spreek" hidden>🎙</button>
+            <label class="sr-only" for="input">Bericht aan Merel</label>
+            <textarea id="input" rows="1" placeholder="Schrijf iets aan Merel…" enterkeyhint="send"></textarea>
+            <button id="send-btn" class="send" type="submit" aria-label="Verstuur">↑</button>
+            <button id="stop-btn" class="send stop" type="button" hidden>Stop</button>
+          </form>
+        </main>
+      </div>
+
+      <section id="settings" class="sheet" hidden>
+        <div class="sheet-card">
+          <div class="sheet-head">
+            <h2>Instellingen</h2>
+            <button id="close-settings" class="icon-btn" type="button" aria-label="Sluit instellingen">×</button>
+          </div>
+          <fieldset>
+            <legend>Model</legend>
+            <label class="choice"><input type="radio" name="model" value="small" /> Klein en snel</label>
+            <label class="choice"><input type="radio" name="model" value="smart" /> Groter en slimmer</label>
+            <p id="model-help" class="help"></p>
+          </fieldset>
+          <label class="toggle">
+            <input id="auto-read" type="checkbox" />
+            Lees antwoorden automatisch voor
+          </label>
+          <label class="field">
+            Stem
+            <select id="voice-select"></select>
+          </label>
+          <p class="help">Automatisch kiest een Nederlandse vrouwenstem, eerst Belgisch en daarna Nederlands. De stem komt van je toestel zelf.</p>
+          <button id="apply-model" class="primary wide" type="button">Model laden</button>
+          <button id="lock-now" class="text-btn" type="button">Vergrendel nu</button>
+        </div>
+      </section>
+
+      <section id="rename-sheet" class="sheet" hidden>
+        <form id="rename-form" class="sheet-card">
+          <div class="sheet-head">
+            <h2>Gesprek hernoemen</h2>
+            <button id="close-rename" class="icon-btn" type="button" aria-label="Annuleer">×</button>
+          </div>
+          <label class="field">
+            Naam
+            <input id="rename-input" type="text" maxlength="80" />
+          </label>
+          <button class="primary wide" type="submit">Bewaar</button>
+        </form>
+      </section>
+    </div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
